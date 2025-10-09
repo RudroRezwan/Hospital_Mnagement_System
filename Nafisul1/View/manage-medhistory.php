@@ -1,0 +1,149 @@
+<?php
+session_start();
+error_reporting(0);
+include('../include/config.php');
+include('../Model/checklogin.php');
+check_login();
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Patient Medical History</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <style>
+
+    /* Page  */
+    :root{
+      --ink:#2c3e50;
+      --muted:#6b7280;
+      --panel:#fff;
+      --page:#f4f4f4;
+      --border:#e5e7eb;
+      --shadow:0 4px 8px rgba(0,0,0,.1);
+      --btn:#2c3e50;
+      --btn-hover:#1a242f;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      font-family: Arial, sans-serif;
+      margin:0; padding:0; background:var(--page); color:#111;
+    }
+
+    .dashboard-container{ display:flex; height:100vh; overflow:hidden; }
+
+    .main-shell{ flex:1; display:flex; flex-direction:column; min-width:0; }
+
+    /*  Header  */
+    .header-wrap{
+      background:#fff; border-bottom:1px solid var(--border);
+      padding:14px 20px; display:flex; align-items:center; justify-content:space-between;
+    }
+    .header-title{ font-size:18px; font-weight:bold; color:var(--ink); margin:0; }
+
+    /*  Content  */
+    .main-content{ flex:1; overflow:auto; padding:20px; }
+    #page-title{ margin-bottom:16px; }
+    .mainTitle{ color:#333; margin:0 0 8px; }
+    .breadcrumb{
+      margin:6px 0 0; padding:0; list-style:none; display:flex; gap:8px; color:var(--muted); font-size:13px;
+    }
+    .breadcrumb li::after{ content:"/"; margin:0 6px; color:#c4c7cb; }
+    .breadcrumb li:last-child::after{ content:""; }
+
+    /* Card */
+    .card{
+      background:var(--panel); border-radius:10px; padding:20px;
+      box-shadow:var(--shadow); transition:transform .2s ease;
+    }
+    .card:hover{ transform:translateY(-2px); }
+    .over-title{ color:var(--ink); margin:0 0 15px; }
+    .text-bold{ font-weight:700; }
+
+    /*  Table  */
+    .table{
+      width:100%; border-collapse:separate; border-spacing:0;
+      background:#fff; border-radius:10px; overflow:hidden;
+    }
+    .table thead th{
+      background:#f7f7f8; text-align:left; font-weight:600; padding:12px 14px;
+      border-bottom:1px solid var(--border); font-size:14px; color:var(--ink);
+    }
+    .table tbody td{
+      padding:12px 14px; border-bottom:1px solid #f0f1f3; font-size:14px; color:#555;
+    }
+    .table tbody tr:last-child td{ border-bottom:none; }
+    .center{ text-align:center; }
+
+    /*  Buttons */
+    .btn{ display:inline-block; padding:8px 12px; border-radius:6px; text-decoration:none; font-size:13px; line-height:1; }
+    .btn-info{ background:var(--btn); color:#fff; }
+    .btn-info:hover{ background:var(--btn-hover); }
+  </style>
+</head>
+<body>
+  <div class="dashboard-container">
+    <aside class="sidebar">
+      <?php include('../include/sidebar.php'); ?>
+    </aside>
+
+    <div class="main-shell">
+      <div class="header-wrap">
+        <h1 class="header-title">Hospital Management System</h1>
+      </div>
+
+      <div class="main-content">
+        <section id="page-title">
+          <h1 class="mainTitle">Patient Medical History</h1>
+          <ol class="breadcrumb">
+            <li><span>Dashboard</span></li>
+            <li class="active"><span>Patient Medical History</span></li>
+          </ol>
+        </section>
+
+        <div class="card">
+          <h5 class="over-title margin-bottom-15">View <span class="text-bold">Medical History</span></h5>
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="center">#</th>
+                <th>Patient Name</th>
+                <th>Patient Contact Number</th>
+                <th>Patient Gender</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php
+              $uid = $_SESSION['id'];
+              $safe_uid = mysqli_real_escape_string($con, $uid);
+              $sql = mysqli_query(
+                $con,
+                "SELECT tblpatient.* FROM tblpatient
+                 JOIN users ON users.email = tblpatient.PatientEmail
+                 WHERE users.id = '$safe_uid'"
+              );
+              $cnt = 1;
+              while ($row = mysqli_fetch_assoc($sql)) {
+                echo '<tr>
+                  <td class="center">'. $cnt .'.</td>
+                  <td>'. htmlspecialchars($row['PatientName']) .'</td>
+                  <td>'. htmlspecialchars($row['PatientContno']) .'</td>
+                  <td>'. htmlspecialchars($row['PatientGender']) .'</td>
+                  <td><a href="view-medhistory.php?viewid='. urlencode($row['ID']) .'" class="btn btn-info btn-sm">View Details</a></td>
+                </tr>';
+                $cnt++;
+              }
+              ?>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+
+      <?php include('../include/footer.php'); ?>
+    </div>
+  </div>
+</body>
+</html>
