@@ -4,25 +4,42 @@ include('../include/config.php');
 include('../Model/checklogin.php');
 check_login();
 
-date_default_timezone_set('Asia/Dhaka'); 
-$currentTime = date('d-m-Y h:i:s A', time());
+date_default_timezone_set('Asia/Dhaka');
 
 if (isset($_POST['submit'])) {
-    // Verify pass
-    $sql = mysqli_query(
-        $con,
-        "SELECT password FROM users WHERE password='" . md5($_POST['cpass']) . "' AND id='" . $_SESSION['id'] . "'"
-    );
-    $num = mysqli_fetch_array($sql);
+    $uid   = isset($_SESSION['id']) ? (int)$_SESSION['id'] : 0;
+    $cpass = $_POST['cpass'] ?? '';
+    $npass = $_POST['npass'] ?? '';
 
-    if ($num) { 
-        mysqli_query(
-            $con,
-            "UPDATE users SET password='" . md5($_POST['npass']) . "', updationDate='$currentTime' WHERE id='" . $_SESSION['id'] . "'"
-        );
-        $_SESSION['msg1'] = "Password Changed Successfully !!";
+    if ($uid > 0 && $cpass !== '' && $npass !== '') {
+        // Verify current password
+        if ($stmt = mysqli_prepare($con, "SELECT 1 FROM `user` WHERE id = ? AND password = ? LIMIT 1")) {
+            $c_hash = md5($cpass);
+            mysqli_stmt_bind_param($stmt, "is", $uid, $c_hash);
+            mysqli_stmt_execute($stmt);
+            $res = mysqli_stmt_get_result($stmt);
+            $ok  = mysqli_fetch_row($res);
+            mysqli_stmt_close($stmt);
+
+            if ($ok) {
+                // Update to new password
+                if ($up = mysqli_prepare($con, "UPDATE `user` SET password = ? WHERE id = ?")) {
+                    $n_hash = md5($npass);
+                    mysqli_stmt_bind_param($up, "si", $n_hash, $uid);
+                    mysqli_stmt_execute($up);
+                    mysqli_stmt_close($up);
+                    $_SESSION['msg1'] = "Password Changed Successfully !!";
+                } else {
+                    $_SESSION['msg1'] = "Server error. Please try again.";
+                }
+            } else {
+                $_SESSION['msg1'] = "Old Password not match !!";
+            }
+        } else {
+            $_SESSION['msg1'] = "Server error. Please try again.";
+        }
     } else {
-        $_SESSION['msg1'] = "Old Password not match !!";
+        $_SESSION['msg1'] = "Please fill all fields.";
     }
 }
 ?>
@@ -80,7 +97,6 @@ if (isset($_POST['submit'])) {
     .alert-success{ background:var(--success-bg); color:var(--success); border-color:var(--success-br); }
     .alert-danger{ background:var(--danger-bg); color:var(--danger); border-color:var(--danger-br); }
 
-    /* Form */
     form .form-group{ margin-bottom:14px; }
     label{ display:block; font-size:14px; color:#374151; margin:0 0 6px; }
     .form-control{
@@ -92,7 +108,6 @@ if (isset($_POST['submit'])) {
       border-color:#b7c1d1; box-shadow:0 0 0 3px rgba(60,120,255,0.08);
     }
 
-    /* Buttons */
     .btn{
       display:inline-block; padding:10px 14px; border-radius:8px;
       text-decoration:none; font-size:14px; line-height:1; cursor:pointer; border:none;
@@ -105,7 +120,6 @@ if (isset($_POST['submit'])) {
   </style>
 
   <script>
-    // user validation
     function valid() {
       const f = document.chngpwd;
       if (!f.cpass.value.trim()) { alert("Current Password field is empty !!"); f.cpass.focus(); return false; }
@@ -122,17 +136,14 @@ if (isset($_POST['submit'])) {
 </head>
 <body>
   <div class="dashboard-container">
-    <!-- Sidebar  -->
     <aside class="sidebar">
       <?php include('../include/sidebar.php'); ?>
     </aside>
 
     <div class="main-shell">
-
       <?php include('../include/header.php'); ?>
 
       <div class="main-content">
-   
         <section id="page-title">
           <div class="row">
             <div class="col-12">
@@ -147,9 +158,7 @@ if (isset($_POST['submit'])) {
 
         <div class="card">
           <?php if (!empty($_SESSION['msg1'])): ?>
-            <?php
-              $isSuccess = (stripos($_SESSION['msg1'], 'success') !== false);
-            ?>
+            <?php $isSuccess = (stripos($_SESSION['msg1'], 'success') !== false); ?>
             <div class="alert <?php echo $isSuccess ? 'alert-success' : 'alert-danger'; ?>">
               <?php echo htmlentities($_SESSION['msg1']); ?>
             </div>
