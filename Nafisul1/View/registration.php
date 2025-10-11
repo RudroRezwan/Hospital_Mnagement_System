@@ -5,37 +5,51 @@ $form_error = "";
 $form_ok    = "";
 
 if (isset($_POST['submit'])) {
-
+    // --- Gather & sanitize ---
     $fname    = trim($_POST['full_name'] ?? "");
     $address  = trim($_POST['address'] ?? "");
     $city     = trim($_POST['city'] ?? "");
-    $gender   = $_POST['gender'] ?? "";
+    $gender   = trim($_POST['gender'] ?? "");
     $email    = trim($_POST['email'] ?? "");
     $password = $_POST['password'] ?? "";
     $cpass    = $_POST['password_again'] ?? "";
 
+    // --- Server-side validation ---
     if ($fname === "" || $address === "" || $city === "" || $gender === "" || $email === "" || $password === "" || $cpass === "") {
         $form_error = "Please fill up all the details !!";
-    }
-    elseif (!preg_match('/^[A-Za-z\s]+$/', $fname) || !preg_match('/^[A-Za-z\s]+$/', $city)) {
+    } elseif (!preg_match('/^[A-Za-z\s]+$/', $fname) || !preg_match('/^[A-Za-z\s]+$/', $city)) {
         $form_error = "Only alphabets are allowed for Full Name and City !!";
-    }
-    elseif ($password !== $cpass) {
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $form_error = "Please enter a valid email address.";
+    } elseif ($password !== $cpass) {
         $form_error = "Password and Confirm Password Field do not match!";
     } else {
- 
-        $password_h = md5($password); 
-        $query = mysqli_query(
-            $con,
-            "INSERT INTO users(fullname,address,city,gender,email,password)
-             VALUES('{$fname}','{$address}','{$city}','{$gender}','{$email}','{$password_h}')"
-        );
-        if ($query) {
-            $form_ok = "Successfully Registered. You can login now";
-  
+        // Check duplicate email in `user` table
+        $dup = $con->prepare("SELECT 1 FROM `user` WHERE email = ?");
+        $dup->bind_param("s", $email);
+        $dup->execute();
+        $dup->store_result();
+        if ($dup->num_rows > 0) {
+            $form_error = "This email is already registered.";
         } else {
-            $form_error = "Registration failed. Please try again.";
+            // Insert (note: `fullName`, and `contactno` is required by schema)
+            $password_h = md5($password); // kept for compatibility with your login flow
+            $contactno  = 0; // placeholder since your form doesn't collect phone yet
+
+            $stmt = $con->prepare("
+                INSERT INTO `user` (`fullName`, `address`, `city`, `gender`, `email`, `password`, `contactno`)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stmt->bind_param("ssssssi", $fname, $address, $city, $gender, $email, $password_h, $contactno);
+
+            if ($stmt->execute()) {
+                $form_ok = "Successfully Registered. You can login now";
+            } else {
+                $form_error = "Registration failed. Please try again.";
+            }
+            $stmt->close();
         }
+        $dup->close();
     }
 }
 ?>
@@ -97,7 +111,6 @@ if (isset($_POST['submit'])) {
     .radio-row label{ margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
     .radio-row input{ margin:0; }
 
-    /* Buttons */
     .btn{
       display:inline-block; padding:10px 14px; border-radius:8px; border:none;
       background:var(--btn); color:#fff; cursor:pointer; font-size:14px; text-decoration:none;
@@ -125,10 +138,7 @@ if (isset($_POST['submit'])) {
   </style>
 
   <script>
-
-    function onlyLettersSpaces(value){
-      return /^[A-Za-z\s]+$/.test(value || "");
-    }
+    function onlyLettersSpaces(value){ return /^[A-Za-z\s]+$/.test(value || ""); }
 
     function valid(){
       const f = document.registration;
@@ -166,7 +176,7 @@ if (isset($_POST['submit'])) {
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: 'email=' + encodeURIComponent(email)
         });
-        const text = await res.text(); 
+        const text = await res.text();
         statusEl.innerHTML = text;
       } catch (e) {
         statusEl.textContent = 'Could not verify email right now.';
