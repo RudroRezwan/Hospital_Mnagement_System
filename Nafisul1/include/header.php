@@ -1,11 +1,23 @@
 <?php
+// include/header.php
 error_reporting(0);
 
+if (session_status() === PHP_SESSION_NONE) { session_start(); }
+require_once __DIR__ . '/config.php';
+
 $fullName = 'User';
-if (isset($_SESSION['id'])) {
-    $q = mysqli_query($con, "SELECT fullName FROM users WHERE id='" . mysqli_real_escape_string($con, $_SESSION['id']) . "'");
-    if ($q && $row = mysqli_fetch_assoc($q)) {
-        $fullName = $row['fullName'];
+
+$uid = isset($_SESSION['id']) ? (int)$_SESSION['id'] : 0;
+if ($uid > 0) {
+    
+    if ($stmt = mysqli_prepare($con, "SELECT fullName FROM `user` WHERE id = ? LIMIT 1")) {
+        mysqli_stmt_bind_param($stmt, "i", $uid);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        if ($res && ($row = mysqli_fetch_assoc($res))) {
+            if (!empty($row['fullName'])) $fullName = $row['fullName'];
+        }
+        mysqli_stmt_close($stmt);
     }
 }
 ?>
@@ -20,9 +32,10 @@ if (isset($_SESSION['id'])) {
     </button>
 
     <div class="dropdown" role="menu" aria-label="User menu" id="userDropdown">
-      <a href="edit-profile.php" role="menuitem">My Profile</a>
-      <a href="change-password.php" role="menuitem">Change Password</a>
-      <a href="../controller/logout.php" role="menuitem">Logout</a>
+      <!-- paths are from /include/ to /View/ and /Controller/ -->
+      <a href="../View/edit-profile.php" role="menuitem">My Profile</a>
+      <a href="../View/change-password.php" role="menuitem">Change Password</a>
+      <a href="../Controller/logout.php" role="menuitem">Logout</a>
     </div>
   </div>
 </div>
